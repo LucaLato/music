@@ -41,7 +41,7 @@ function onPlayerStateChange(event) {
     stopProgressLoop();
   } else if (event.data === YT.PlayerState.ENDED) {
     stopProgressLoop();
-    if (isAdPlaying) return; // Ignora fine spot, aspetta il brano vero
+    if (isAdPlaying) return;
     if (isLoop) {
       player.seekTo(0);
       player.playVideo();
@@ -88,7 +88,6 @@ function startProgressLoop() {
     const cur = player.getCurrentTime();
     const dur = player.getDuration();
 
-    // Rilevamento pubblicità: ID diverso dal brano richiesto oppure durata < 35s su brano > 60s
     const idMismatch = playingId && targetTrack && playingId !== targetTrack.id;
     const shortAd = dur > 0 && dur < 35 && (!targetTrack.durationSec || targetTrack.durationSec > 60);
 
@@ -102,7 +101,6 @@ function startProgressLoop() {
       }
       return;
     } else if (isAdPlaying) {
-      // Lo spot è appena finito: ripristina audio, velocità e titoli
       isAdPlaying = false;
       if (player.unMute) player.unMute();
       if (player.setPlaybackRate) player.setPlaybackRate(1);
