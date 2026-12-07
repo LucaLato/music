@@ -2,93 +2,117 @@
 <html lang="it">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="theme-color" content="#0d0d0f" />
   <title>Music Player</title>
   <link rel="manifest" href="manifest.json" />
-  <link rel="stylesheet" href="style.css?v=4" />
+  <link rel="stylesheet" href="style.css?v=5" />
 </head>
 <body>
   <div class="app">
     <header class="header">
-      <h1>Music <span class="version-badge">v1.4</span></h1>
-      <button id="btn-settings" class="icon-btn" title="Impostazioni">⚙️</button>
+      <h1>Music <span class="version-badge">v1.5</span></h1>
+      <button id="btn-settings" class="icon-btn" aria-label="Impostazioni">
+        <svg viewBox="0 0 24 24"><path d="M19.4 13a7.5 7.5 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1L15 3.4h-4l-.4 2.6a7 7 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.5 7.5 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.4 2.6h4l.4-2.6a7 7 0 0 0 1.7-1l2.4 1 2-3.4zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>
+      </button>
     </header>
 
-    <!-- Barra di ricerca / Incolla link -->
     <div class="search-box">
-      <input type="text" id="search-input" placeholder="Cerca brano o incolla link YouTube..." />
-      <button id="search-btn">Cerca</button>
+      <input type="text" id="search-input" placeholder="Cerca un brano o incolla un link YouTube" />
+      <button id="search-btn" class="accent-btn">Cerca</button>
     </div>
 
-    <!-- Schede di navigazione -->
     <nav class="tabs">
       <button class="tab active" data-tab="results">Risultati</button>
-      <button class="tab" data-tab="playlist">La mia Playlist (<span id="pl-count">0</span>)</button>
+      <button class="tab" data-tab="playlist">Playlist (<span id="pl-count">0</span>)</button>
     </nav>
 
-    <!-- Lista brani -->
     <main class="content">
       <div id="results-list" class="track-list"></div>
       <div id="playlist-view" class="hidden">
         <div class="playlist-actions">
-          <button id="btn-play-all" class="accent-btn">▶ Riproduci tutto</button>
-          <button id="btn-share-pl" class="secondary-btn">🔗 Condividi</button>
+          <button id="btn-play-all" class="accent-btn">Riproduci tutto</button>
+          <button id="btn-share-pl" class="secondary-btn">Condividi</button>
           <button id="btn-clear-pl" class="danger-btn">Svuota</button>
         </div>
         <div id="playlist-list" class="track-list"></div>
       </div>
     </main>
 
-    <!-- Player YouTube ridotto -->
-    <div id="yt-wrapper" class="yt-mini">
-      <div id="yt-player"></div>
-    </div>
+    <div class="yt-mini"><div id="yt-player"></div></div>
 
-    <!-- Barra Player in basso con Seekbar -->
-    <footer class="player-bar">
-      <div class="progress-area">
-        <span id="time-current">0:00</span>
-        <input type="range" id="seek-bar" min="0" max="100" value="0" step="1" />
-        <span id="time-total">0:00</span>
-      </div>
-
-      <div class="player-main-row">
-        <div class="track-info">
+    <!-- Mini player: tocca il brano per aprire quello grande -->
+    <footer class="mini-player" id="mini-player">
+      <div class="mini-progress"><div id="mini-progress-fill"></div></div>
+      <div class="mini-row">
+        <button class="mini-info" id="open-full" aria-label="Apri player">
           <img id="now-thumb" src="" alt="" class="hidden" />
-          <div class="track-text">
-            <div id="now-title">Nessun brano in riproduzione</div>
-            <div id="now-channel">Seleziona un brano per iniziare</div>
-          </div>
-        </div>
-
-        <div class="controls">
-          <button id="btn-shuffle" class="ctrl-btn small-ctrl" title="Casuale">🔀</button>
-          <button id="btn-prev" class="ctrl-btn">⏮</button>
-          <button id="btn-play" class="ctrl-btn play-main">▶</button>
-          <button id="btn-next" class="ctrl-btn">⏭</button>
-          <button id="btn-loop" class="ctrl-btn small-ctrl" title="Ripeti">🔁</button>
-        </div>
+          <span class="track-text">
+            <span id="now-title">Nessun brano</span>
+            <span id="now-channel">Scegli un brano per iniziare</span>
+          </span>
+        </button>
+        <button class="ctrl-btn js-play" aria-label="Play/Pausa"></button>
+        <button class="ctrl-btn js-next" aria-label="Avanti">
+          <svg viewBox="0 0 24 24"><path d="M6 6l9 6-9 6zM17 6h2v12h-2z"/></svg>
+        </button>
       </div>
     </footer>
   </div>
 
-  <!-- Modale Impostazioni -->
+  <!-- Player a schermo intero -->
+  <section id="full-player" class="full-player" aria-hidden="true">
+    <div id="fp-bg" class="fp-bg"></div>
+    <div class="fp-inner">
+      <div class="fp-top">
+        <button id="close-full" class="icon-btn flat" aria-label="Chiudi">
+          <svg viewBox="0 0 24 24"><path d="M7 10l5 5 5-5z"/></svg>
+        </button>
+        <span class="fp-label">In riproduzione</span>
+        <span class="fp-spacer"></span>
+      </div>
+      <img id="fp-art" class="fp-art" src="" alt="" />
+      <div class="fp-meta">
+        <div id="fp-title">Nessun brano</div>
+        <div id="fp-channel"></div>
+      </div>
+      <div class="fp-seek">
+        <input type="range" id="seek-bar" min="0" max="100" value="0" step="1" />
+        <div class="fp-times"><span id="time-current">0:00</span><span id="time-total">0:00</span></div>
+      </div>
+      <div class="fp-controls">
+        <button id="btn-shuffle" class="ctrl-btn mode" aria-label="Casuale">
+          <svg viewBox="0 0 24 24"><path d="M17 4l4 4-4 4V9h-2.6l-3 3.8L9 15.4 7.8 14l2.5-3.2L7.8 7.6H3V5.6h5.8L11 8.4l1.8-2.4H17zM3 16.4h4.8L10 13.6l1.5 1.7-2.7 3.1H3zm14-1.8l4 4-4 4v-3h-4.2l-2.4-2.8 1.5-1.7 1.8 2.3H17z"/></svg>
+        </button>
+        <button id="btn-prev" class="ctrl-btn skip" aria-label="Indietro">
+          <svg viewBox="0 0 24 24"><path d="M18 6l-9 6 9 6zM7 6H5v12h2z"/></svg>
+        </button>
+        <button class="ctrl-btn big-play js-play" aria-label="Play/Pausa"></button>
+        <button id="btn-next" class="ctrl-btn skip js-next" aria-label="Avanti">
+          <svg viewBox="0 0 24 24"><path d="M6 6l9 6-9 6zM17 6h2v12h-2z"/></svg>
+        </button>
+        <button id="btn-loop" class="ctrl-btn mode" aria-label="Ripeti">
+          <svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z"/></svg>
+        </button>
+      </div>
+    </div>
+  </section>
+
   <div id="settings-modal" class="modal hidden">
     <div class="modal-card">
       <h2>Impostazioni</h2>
-      <p>Inserisci la tua <strong>YouTube Data API v3 Key</strong> per abilitare la ricerca testuale (salvata solo sul tuo dispositivo). Senza chiave puoi comunque incollare qualsiasi link YouTube e creare playlist.</p>
+      <p>Inserisci la tua <strong>YouTube Data API v3 Key</strong> per cercare per nome (resta salvata solo sul tuo dispositivo). Senza chiave puoi comunque incollare link YouTube e creare playlist.</p>
       <input type="text" id="api-key-input" placeholder="AIzaSy..." />
       <div class="modal-actions">
-        <button id="btn-save-key">Salva</button>
+        <button id="btn-save-key" class="accent-btn">Salva</button>
         <button id="btn-close-settings" class="secondary-btn">Chiudi</button>
       </div>
     </div>
   </div>
 
   <script src="https://www.youtube.com/iframe_api"></script>
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
