@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#0d0d0f" />
+  <title>Music Player</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <h1>Music</h1>
+      <button id="btn-settings" class="icon-btn" title="Impostazioni">⚙️</button>
+    </header>
+
+    <!-- Barra di ricerca / Incolla link -->
+    <div class="search-box">
+      <input type="text" id="search-input" placeholder="Cerca brano o incolla link YouTube..." />
+      <button id="search-btn">Cerca</button>
+    </div>
+
+    <!-- Schede di navigazione -->
+    <nav class="tabs">
+      <button class="tab active" data-tab="results">Risultati</button>
+      <button class="tab" data-tab="playlist">La mia Playlist (<span id="pl-count">0</span>)</button>
+    </nav>
+
+    <!-- Lista brani -->
+    <main class="content">
+      <div id="results-list" class="track-list"></div>
+      <div id="playlist-view" class="hidden">
+        <div class="playlist-actions">
+          <button id="btn-play-all" class="accent-btn">▶ Riproduci tutto</button>
+          <button id="btn-share-pl" class="secondary-btn">🔗 Condividi</button>
+          <button id="btn-clear-pl" class="danger-btn">Svuota</button>
+        </div>
+        <div id="playlist-list" class="track-list"></div>
+      </div>
+    </main>
+
+    <!-- Player YouTube ridotto -->
+    <div id="yt-wrapper" class="yt-mini">
+      <div id="yt-player"></div>
+    </div>
+
+    <!-- Barra Player in basso con Seekbar -->
+    <footer class="player-bar">
+      <div class="progress-area">
+        <span id="time-current">0:00</span>
+        <input type="range" id="seek-bar" min="0" max="100" value="0" step="1" />
+        <span id="time-total">0:00</span>
+      </div>
+
+      <div class="player-main-row">
+        <div class="track-info">
+          <img id="now-thumb" src="" alt="" class="hidden" />
+          <div class="track-text">
+            <div id="now-title">Nessun brano in riproduzione</div>
+            <div id="now-channel">Seleziona un brano per iniziare</div>
+          </div>
+        </div>
+
+        <div class="controls">
+          <button id="btn-shuffle" class="ctrl-btn small-ctrl" title="Casuale">🔀</button>
+          <button id="btn-prev" class="ctrl-btn">⏮</button>
+          <button id="btn-play" class="ctrl-btn play-main">▶</button>
+          <button id="btn-next" class="ctrl-btn">⏭</button>
+          <button id="btn-loop" class="ctrl-btn small-ctrl" title="Ripeti">🔁</button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Modale Impostazioni -->
+  <div id="settings-modal" class="modal hidden">
+    <div class="modal-card">
+      <h2>Impostazioni</h2>
+      <p>Inserisci la tua <strong>YouTube Data API v3 Key</strong> per abilitare la ricerca testuale (salvata solo sul tuo dispositivo). Senza chiave puoi comunque incollare qualsiasi link YouTube e creare playlist.</p>
+      <input type="text" id="api-key-input" placeholder="AIzaSy..." />
+      <div class="modal-actions">
+        <button id="btn-save-key">Salva</button>
+        <button id="btn-close-settings" class="secondary-btn">Chiudi</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://www.youtube.com/iframe_api"></script>
+  <script src="app.js"></script>
+</body>
+</html>
