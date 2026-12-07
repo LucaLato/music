@@ -50,7 +50,6 @@ function onPlayerStateChange(event) {
   }
 }
 
-// Tentativo di ripresa automatica quando blocchi lo schermo su iOS
 document.addEventListener("visibilitychange", () => {
   if (document.hidden && isPlaying && player && player.playVideo) {
     setTimeout(() => {
@@ -66,6 +65,16 @@ function formatTime(sec) {
   const m = Math.floor(sec / 60);
   const s = Math.floor(sec % 60);
   return `${m}:${s < 10 ? "0" : ""}${s}`;
+}
+
+// Converte durata ISO 8601 di YouTube (es. "PT3M42S") in secondi
+function parseISODuration(iso) {
+  const match = iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
+  if (!match) return 0;
+  const h = parseInt(match[1] || 0, 10);
+  const m = parseInt(match[2] || 0, 10);
+  const s = parseInt(match[3] || 0, 10);
+  return h * 3600 + m * 60 + s;
 }
 
 function startProgressLoop() {
@@ -94,9 +103,8 @@ function extractVideoId(input) {
   return match ? match[1] : null;
 }
 
-// Filtra titoli che sembrano video lunghi, album interi, podcast o live
 function isLikelySong(title) {
-  const blocked = /(full album|album completo|podcast|intervista|interview|1 hour|2 hours|compilation|live concert|concerto|reaction|analisi|spiegazione)/i;
+  const blocked = /(full album|album completo|podcast|intervista|interview|1 hour|2 hours|compilation|live concert|concerto|reaction|analisi|spiegazione|trailer|teaser)/i;
   return !blocked.test(title);
 }
 
@@ -110,6 +118,7 @@ async function fetchVideoMetadata(videoId) {
       id: videoId,
       title: data.title,
       channel: data.author_name,
+      durationText: "",
       thumb: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
     };
   } catch {
@@ -117,27 +126,41 @@ async function fetchVideoMetadata(videoId) {
       id: videoId,
       title: `Brano YouTube (${videoId})`,
       channel: "YouTube",
+      durationText: "",
       thumb: `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
     };
   }
 }
 
-// Ricerca solo musica (durata breve/media + categoria Musica)
-async function searchMusicTracks(queryText, maxResults = 15) {
+// Ricerca + verifica durata esatta (solo brani tra 60s e 420s = 1-7 minuti)
+async function searchMusicTracks(queryText, maxResults = 25) {
   if (!apiKey) return [];
-  const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&videoDuration=short&maxResults=${maxResults}&q=${encodeURIComponent(queryText)}&key=${apiKey}`;
-  const res = await fetch(url);
-  const data = await res.json();
-  if (data.error) throw new Error(data.error.message);
+  const searchUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&maxResults=${maxResults}&q=${encodeURIComponent(queryText)}&key=${apiKey}`;
+  const searchRes = await fetch(searchUrl);
+  const searchData = await searchRes.json();
+  if (searchData.error) throw new Error(searchData.error.message);
 
-  return data.items
-    .map(item => ({
-      id: item.id.videoId,
-      title: item.snippet.title.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&"),
-      channel: item.snippet.channelTitle.replace(/ - Topic$/i, ""),
-      thumb: item.snippet.thumbnails.medium.url
-    }))
-    .filter(track => isLikelySong(track.title));
+  const ids = searchData.items.map(item => item.id.videoId).filter(Boolean).join(",");
+  if (!ids) return [];
+
+  // Seconda chiamata (costa 1 sola unità) per leggere durata esatta
+  const detailsUrl = `https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails&id=${ids}&key=${apiKey}`;
+  const detailsRes = await fetch(detailsUrl);
+  const detailsData = await detailsRes.json();
+
+  return detailsData.items
+    .map(item => {
+      const sec = parseISODuration(item.contentDetails.duration);
+      return {
+        id: item.id,
+        title: item.snippet.title,
+        channel: item.snippet.channelTitle.replace(/ - Topic$/i, ""),
+        durationSec: sec,
+        durationText: formatTime(sec),
+        thumb: item.snippet.thumbnails.medium.url
+      };
+    })
+    .filter(track => track.durationSec >= 60 && track.durationSec <= 420 && isLikelySong(track.title));
 }
 
 async function handleSearch() {
@@ -159,9 +182,9 @@ async function handleSearch() {
   }
 
   try {
-    const tracks = await searchMusicTracks(query, 20);
+    const tracks = await searchMusicTracks(query, 25);
     if (tracks.length === 0) {
-      alert("Nessun brano musicale trovato per questa ricerca.");
+      alert("Nessun brano musicale (1-7 min) trovato per questa ricerca.");
       return;
     }
     renderResults(tracks);
@@ -176,11 +199,12 @@ function renderResults(tracks) {
   tracks.forEach((track, idx) => {
     const el = document.createElement("div");
     el.className = "track-item";
+    const metaSub = track.durationText ? `${track.channel} • ${track.durationText}` : track.channel;
     el.innerHTML = `
       <img src="${track.thumb}" alt="" />
       <div class="track-meta">
         <div class="title">${track.title}</div>
-        <div class="channel">${track.channel}</div>
+        <div class="channel">${metaSub}</div>
       </div>
       <button class="add-btn">+ Playlist</button>
     `;
@@ -217,19 +241,18 @@ function playTrackList(list, index) {
   updateMediaSession();
 }
 
-// Radio automatica: quando finisce la coda, cerca altre canzoni dello stesso artista
 async function enqueueSimilarSongs(currentTrack) {
   if (!apiKey || !currentTrack) return false;
   try {
     const cleanArtist = currentTrack.channel.replace(/VEVO|Official/gi, "").trim();
-    const related = await searchMusicTracks(`${cleanArtist} official audio`, 10);
+    const related = await searchMusicTracks(`${cleanArtist} audio`, 15);
     const freshTracks = related.filter(t => !playedIds.has(t.id));
     if (freshTracks.length > 0) {
       queue.push(...freshTracks);
       return true;
     }
   } catch (e) {
-    console.error("Errore caricamento radio automatica:", e);
+    console.error("Errore radio automatica:", e);
   }
   return false;
 }
@@ -249,7 +272,6 @@ async function playNext() {
   if (currentIndex + 1 < queue.length) {
     playTrackList(queue, currentIndex + 1);
   } else {
-    // Siamo all'ultimo brano: attiva Radio automatica se c'è l'API Key
     const currentTrack = queue[currentIndex];
     const added = await enqueueSimilarSongs(currentTrack);
     if (added) {
@@ -337,7 +359,6 @@ function checkSharedPlaylist() {
   }
 }
 
-// Controlli UI
 document.getElementById("search-btn").onclick = handleSearch;
 document.getElementById("search-input").onkeydown = (e) => { if (e.key === "Enter") handleSearch(); };
 document.getElementById("btn-play").onclick = () => {
