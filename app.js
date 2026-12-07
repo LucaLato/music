@@ -129,9 +129,25 @@ function extractVideoId(input) {
   return match ? match[1] : null;
 }
 
+// Scarta video lunghi, podcast, compilation e titoli in alfabeti non latini (hindi, arabo, cirillico, ecc.)
 function isLikelySong(title) {
-  const blocked = /(full album|album completo|podcast|intervista|interview|1 hour|2 hours|compilation|live concert|concerto|reaction|analisi|spiegazione|trailer|teaser)/i;
-  return !blocked.test(title);
+  const blocked = /(full album|album completo|podcast|intervista|interview|1 hour|2 hours|compilation|live concert|concerto|reaction|analisi|spiegazione|trailer|teaser|slowed|reverb|sped up|8d audio|karaoke|instrumental|type beat)/i;
+  const nonLatinScript = /[\u0400-\u04FF\u0600-\u06FF\u0900-\u097F\u0980-\u09FF\u0A00-\u0A7F\u0B80-\u0BFF\u0C00-\u0C7F\u4E00-\u9FFF]/;
+  return !blocked.test(title) && !nonLatinScript.test(title);
+}
+
+// Estrae il nome vero dell'artista dal titolo (es. "Kid Yugi - Lilith" -> "Kid Yugi") o dal canale
+function extractArtistName(track) {
+  const title = track.title || "";
+  if (title.includes(" - ")) {
+    const beforeDash = title.split(" - ")[0];
+    // Rimuove eventuali featuring per isolare l'artista principale
+    return beforeDash.split(/ft\.|feat\.|,|&| x /i)[0].trim();
+  }
+  return (track.channel || "")
+    .replace(/ - Topic$/i, "")
+    .replace(/VEVO|Official|Channel|Music|Records|Entertainment/gi, "")
+    .trim();
 }
 
 async function fetchVideoMetadata(videoId) {
@@ -162,7 +178,7 @@ async function fetchVideoMetadata(videoId) {
 
 async function searchMusicTracks(queryText, maxResults = 25) {
   if (!apiKey) return [];
-  const searchUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&maxResults=${maxResults}&q=${encodeURIComponent(queryText)}&key=${apiKey}`;
+  const searchUrl = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&videoCategoryId=10&regionCode=IT&maxResults=${maxResults}&q=${encodeURIComponent(queryText)}&key=${apiKey}`;
   const searchRes = await fetch(searchUrl);
   const searchData = await searchRes.json();
   if (searchData.error) throw new Error(searchData.error.message);
@@ -186,7 +202,7 @@ async function searchMusicTracks(queryText, maxResults = 25) {
         thumb: item.snippet.thumbnails.medium.url
       };
     })
-    .filter(track => track.durationSec >= 60 && track.durationSec <= 420 && isLikelySong(track.title));
+    .filter(track => track.durationSec >= 75 && track.durationSec <= 390 && isLikelySong(track.title));
 }
 
 async function handleSearch() {
@@ -210,7 +226,7 @@ async function handleSearch() {
   try {
     const tracks = await searchMusicTracks(query, 25);
     if (tracks.length === 0) {
-      alert("Nessun brano musicale (1-7 min) trovato per questa ricerca.");
+      alert("Nessun brano musicale trovato per questa ricerca.");
       return;
     }
     renderResults(tracks);
@@ -271,14 +287,24 @@ function playTrackList(list, index) {
   updateMediaSession();
 }
 
+// Radio intelligente: cerca altri brani dello stesso artista o featuring correlati
 async function enqueueSimilarSongs(currentTrack) {
   if (!apiKey || !currentTrack) return false;
   try {
-    const cleanArtist = currentTrack.channel.replace(/VEVO|Official/gi, "").trim();
-    const related = await searchMusicTracks(`${cleanArtist} audio`, 15);
-    const freshTracks = related.filter(t => !playedIds.has(t.id));
-    if (freshTracks.length > 0) {
-      queue.push(...freshTracks);
+    const artist = extractArtistName(currentTrack);
+    if (!artist || artist.length < 2) return false;
+
+    const related = await searchMusicTracks(`${artist} -`, 20);
+    // Dà priorità ai brani che contengono davvero il nome dell'artista nel titolo o nel canale
+    const artistLower = artist.toLowerCase();
+    const matched = related.filter(t =>
+      !playedIds.has(t.id) &&
+      (t.title.toLowerCase().includes(artistLower) || t.channel.toLowerCase().includes(artistLower))
+    );
+
+    const pool = matched.length > 0 ? matched : related.filter(t => !playedIds.has(t.id));
+    if (pool.length > 0) {
+      queue.push(...pool);
       return true;
     }
   } catch (e) {
